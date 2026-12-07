@@ -1,9 +1,6 @@
-
-[server]
-port = 8503
-headless = false
 [browser]
 gatherUsageStats = false
+
 [theme]
 base = "light"
 primaryColor = "#7B1E2B"
