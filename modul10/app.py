@@ -24,6 +24,11 @@ def rahasia(nama, bawaan=None):
         return bawaan
 
 
+def mode_server():
+    """True bila secret LINGKUNGAN ada (hanya diisi di Community Cloud)."""
+    return rahasia("LINGKUNGAN") is not None
+
+
 def rupiah(angka):
     return "Rp " + f"{angka:,.0f}".replace(",", ".")
 
@@ -39,11 +44,23 @@ def muat_bawaan(path):
     return siapkan(pd.read_csv(path))
 
 
-# 2. Kode akses (opsional): aktif hanya bila KODE_AKSES ada di secrets
-kode_benar = rahasia("KODE_AKSES")
-if kode_benar:
+# 2. Kode akses bertingkat: aktif bila bagian [kode_akses] ada di secrets
+kode_akses = rahasia("kode_akses")
+
+# Di server, gerbang tidak boleh hilang diam-diam bila secrets kosong/salah ketik
+if mode_server() and not kode_akses:
+    st.title("Dasbor Penjualan")
+    st.error("Kode akses belum diatur pada server.")
+    st.stop()
+
+peran = "admin"  # tanpa gerbang (mis. lokal tanpa secrets), semua fitur terbuka
+if kode_akses:
     kode = st.sidebar.text_input("Kode akses", type="password")
-    if kode != kode_benar:
+    if kode and kode == kode_akses.get("admin"):
+        peran = "admin"
+    elif kode and kode == kode_akses.get("tamu"):
+        peran = "tamu"
+    else:
         st.title("Dasbor Penjualan")
         st.info("Masukkan kode akses pada sidebar untuk membuka dasbor.")
         st.stop()
@@ -87,6 +104,12 @@ if kata:
 st.title("Dasbor Penjualan")
 st.caption(f"Praktikum 10 - versi aplikasi {VERSI}")
 
+# Pita penanda lingkungan
+if mode_server():
+    st.success("MODE SERVER")
+else:
+    st.warning("MODE LOKAL")
+
 if hasil.empty:
     st.warning("Tidak ada data yang cocok dengan filter.")
     st.stop()
@@ -109,9 +132,12 @@ with kanan:
 
 st.subheader("Data Terfilter")
 st.dataframe(hasil, hide_index=True)
-st.download_button(
-    "Unduh data terfilter (CSV)",
-    data=hasil.to_csv(index=False).encode("utf-8"),
-    file_name="penjualan_terfilter.csv",
-    mime="text/csv",
-)
+
+# Tombol unduh hanya untuk peran admin
+if peran == "admin":
+    st.download_button(
+        "Unduh data terfilter (CSV)",
+        data=hasil.to_csv(index=False).encode("utf-8"),
+        file_name="penjualan_terfilter.csv",
+        mime="text/csv",
+    )
